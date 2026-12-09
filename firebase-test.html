@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinkShop Firebase Connection Test</title>
+  <script src="js/firebase-config.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+</head>
+<body style="font-family: system-ui; max-width: 640px; margin: 48px auto; padding: 24px">
+  <h1>Firebase Connection Test</h1>
+  <p id="status">Testing...</p>
+
+  <script>
+    firebase.initializeApp(window.LINKSHOP_FIREBASE_CONFIG);
+    const db = firebase.firestore();
+
+    db.collection('connection_test').doc('test').set({
+      message: 'LinkShop connected successfully',
+      timestamp: firebase.firestore.FieldValue.serverTimestamp()
+    }).then(() => {
+      document.getElementById('status').textContent = 'SUCCESS: Firebase connection established!';
+      document.getElementById('status').style.color = 'green';
+      console.log('SUCCESS: Firebase connection established!');
+    }).catch((error) => {
+      document.getElementById('status').textContent = 'FAILED: ' + error.message;
+      document.getElementById('status').style.color = 'red';
+      console.error('Firebase connection failed:', error);
+    });
+  </script>
+</body>
+</html>

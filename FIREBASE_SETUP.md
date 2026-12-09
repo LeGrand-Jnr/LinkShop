@@ -56,3 +56,17 @@ Do not deploy Firebase Hosting until the real `firebase-config.js` file is in pl
 - Never store passwords or private credentials in browser JavaScript.
 - Keep the real app configuration out of public source only if desired; Firebase Security Rules remain the real authorization boundary.
 - Add public store and product indexes before production queries if needed.
+
+## Fix `auth/configuration-not-found`
+
+This error means Firebase Authentication is not configured in the project identified by `js/firebase-config.js`.
+
+1. Open [Firebase Console](https://console.firebase.google.com/) and select project `linkshop-f6250`.
+2. Open **Authentication → Get started** or **Sign-in method**.
+3. Enable **Email/Password**.
+4. Open **Authentication → Settings → Authorized domains**.
+5. Add `localhost` for local testing and your deployed domain for production.
+6. Confirm **Google Identity Toolkit API** / **Identity Toolkit API** is enabled in Google Cloud Console.
+7. Refresh the page and try signup/login again.
+
+Do not continue testing until Email/Password appears as enabled in Firebase Console.

@@ -14,8 +14,15 @@ exports.createOrder = onCall({ enforceAppCheck: true, cors: true }, async (reque
   const data = request.data || {};
   const shopId = cleanText(data.shopId, 128);
   const customerName = cleanText(data.customerName, 100);
-  const customerPhone = cleanText(data.customerPhone, 30).replace(/[^0-9+]/g, '');
+  const customerPhone = cleanText(data.customerPhone, 30).replace(/[^0-9]/g, '');
+  const customerEmail = cleanText(data.customerEmail, 150);
   const address = cleanText(data.address, 500);
+  const notes = cleanText(data.notes, 500);
+  const paymentMethod = cleanText(data.paymentMethod, 50) || 'Pay on delivery';
+  const paymentStatus = ['paid', 'pending'].includes(cleanText(data.paymentStatus, 20))
+    ? cleanText(data.paymentStatus, 20)
+    : 'pending';
+  const paymentReference = cleanText(data.paymentReference, 100);
   const items = Array.isArray(data.items) ? data.items : [];
 
   if (!shopId || !customerName || !customerPhone || !address) {
@@ -85,7 +92,19 @@ exports.createOrder = onCall({ enforceAppCheck: true, cors: true }, async (reque
         shopId,
         customerName,
         customerPhone,
+        customerEmail,
+        email: customerEmail,
         address,
+        notes,
+        paymentMethod,
+        paymentMethodLabel: paymentMethod,
+        payment_method: paymentMethod,
+        paymentStatus,
+        payment_status: paymentStatus,
+        paymentReference,
+        payment_reference: paymentReference,
+        reference: 'LS-' + orderRef.id.slice(-8).toUpperCase(),
+        delivery_stage: 'order_received',
         items: trustedItems,
         total: Math.round(total * 100) / 100,
         status: 'pending',
@@ -111,20 +130,19 @@ exports.getCustomerOrders = onCall({ enforceAppCheck: true, cors: true }, async 
     throw new HttpsError('invalid-argument', 'A valid phone number is required.');
   }
 
-  let query = db.collection('orders').where('customerPhone', '==', customerPhone);
-  if (shopId) query = query.where('shopId', '==', shopId);
-
-  const snapshot = await query.get();
-  const orders = snapshot.docs.map(doc => {
-    const order = doc.data();
-    return {
-      id: doc.id,
-      ...order,
-      customer_name: order.customerName || '',
-      phone: order.customerPhone || '',
-      created_at: order.createdAt?.toDate ? order.createdAt.toDate().toISOString() : ''
-    };
-  });
+  const snapshot = await db.collection('orders').where('customerPhone', '==', customerPhone).get();
+  const orders = snapshot.docs
+    .filter(doc => !shopId || doc.data().shopId === shopId)
+    .map(doc => {
+      const order = doc.data();
+      return {
+        id: doc.id,
+        ...order,
+        customer_name: order.customerName || '',
+        phone: order.customerPhone || '',
+        created_at: order.createdAt?.toDate ? order.createdAt.toDate().toISOString() : ''
+      };
+    });
 
   orders.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
   return { orders };

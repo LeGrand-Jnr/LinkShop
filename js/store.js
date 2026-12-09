@@ -37,6 +37,10 @@ function generateOrderMessage(order, storeName) {
   message += `🚚 Delivery: ${order.delivery_type}\n`;
   if (order.address) message += `📍 Address: ${order.address}\n`;
   if (order.notes) message += `📝 Notes: ${order.notes}\n`;
+  message += `💳 Payment: ${order.payment_method || 'Pay on delivery'}\n`;
+  message += `🧾 Payment status: ${(order.payment_status || 'pending') === 'paid' ? 'Paid' : 'Pending'}\n`;
+  if (order.payment_reference) message += `🔖 Payment reference: ${order.payment_reference}\n`;
+  if (order.reference) message += `🧾 Order reference: ${order.reference}\n`;
   message += `\n📦 *Items:*\n`;
   order.items.forEach(item => {
     message += `  • ${item.name} x${item.quantity} - ${formatCurrency(item.price * item.quantity)}\n`;

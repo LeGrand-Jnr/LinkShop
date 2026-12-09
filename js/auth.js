@@ -8,6 +8,10 @@ const LEGACY_USER_KEY = 'linkshop_current_user';
 
 function firebaseAuthError(error) {
   const messages = {
+    'auth/configuration-not-found': 'Firebase Authentication is not configured. Enable Email/Password sign-in in Firebase Console → Authentication → Sign-in method.',
+    'auth/operation-not-allowed': 'Email/Password sign-in is disabled. Enable it in Firebase Console → Authentication → Sign-in method.',
+    'auth/invalid-api-key': 'Firebase API key is invalid. Check js/firebase-config.js project values.',
+    'auth/app-not-authorized': 'This domain is not authorized. Add the exact domain in Firebase Console → Authentication → Settings → Authorized domains.',
     'auth/email-already-in-use': 'This email is already registered.',
     'auth/invalid-email': 'Enter a valid email address.',
     'auth/weak-password': 'Password must be at least 6 characters.',
@@ -18,17 +22,21 @@ function firebaseAuthError(error) {
   return messages[error.code] || error.message || 'Authentication failed.';
 }
 
+function normalizeEmail(email) {
+  return String(email || '').trim().toLowerCase();
+}
+
 async function signup(email, password) {
   try {
-    if (password.length < 6) return { success: false, error: 'Password must be at least 6 characters.' };
+    email = normalizeEmail(email);
+    if (!email) return { success: false, error: 'Enter a valid email address.' };
+    if (password.length < 8) return { success: false, error: 'Password must be at least 8 characters.' };
+
     const credential = await firebase.auth().createUserWithEmailAndPassword(email, password);
     const user = credential.user;
 
     await firebase.firestore().collection('users').doc(user.uid).set({
-      name: '',
-      email: user.email,
-      role: 'owner',
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      name: '', email: user.email, role: 'owner', createdAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
     localStorage.removeItem(LEGACY_USER_KEY);
@@ -41,11 +49,25 @@ async function signup(email, password) {
 
 async function login(email, password) {
   try {
+    email = normalizeEmail(email);
+    if (!email || !password) return { success: false, error: 'Enter your email and password.' };
+
     const credential = await firebase.auth().signInWithEmailAndPassword(email, password);
     const user = credential.user;
     localStorage.removeItem(LEGACY_USER_KEY);
     localStorage.removeItem(LEGACY_USERS_KEY);
     return { success: true, user: { uid: user.uid, email: user.email } };
+  } catch (error) {
+    return { success: false, error: firebaseAuthError(error) };
+  }
+}
+
+async function sendPasswordReset(email) {
+  try {
+    email = normalizeEmail(email);
+    if (!email) return { success: false, error: 'Enter your account email.' };
+    await firebase.auth().sendPasswordResetEmail(email);
+    return { success: true };
   } catch (error) {
     return { success: false, error: firebaseAuthError(error) };
   }
@@ -58,7 +80,7 @@ function normalizeStoreSlug(slug) {
     .replace(/^-+|-+$/g, '');
 }
 
-async function saveStoreInfo(userId, storeName, storeSlug, whatsappNumber) {
+async function saveStoreInfo(userId, storeName, storeSlug, whatsappNumber, orderChannel = 'whatsapp', telegramChatId = '') {
   try {
     storeName = String(storeName || '').trim();
     storeSlug = normalizeStoreSlug(storeSlug);
@@ -79,6 +101,8 @@ async function saveStoreInfo(userId, storeName, storeSlug, whatsappNumber) {
       description: '',
       logo: '',
       whatsappNumber: whatsappNumber || '',
+      orderChannel: orderChannel === 'telegram' ? 'telegram' : 'whatsapp',
+      telegramChatId: telegramChatId || '',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 

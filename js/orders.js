@@ -54,7 +54,12 @@ async function createOrder(orderData, cartItems) {
       shopId: orderData.store_slug,
       customerName: orderData.customer_name,
       customerPhone,
+      customerEmail: orderData.email || '',
       address: orderData.address,
+      notes: orderData.notes || '',
+      paymentMethod: orderData.payment_method || 'Pay on delivery',
+      paymentStatus: orderData.payment_status || 'pending',
+      paymentReference: orderData.payment_reference || '',
       items: cartItems.map(item => ({ productId: item.product_id, quantity: item.quantity }))
     });
 
@@ -68,6 +73,7 @@ async function createOrder(orderData, cartItems) {
       customer_name: orderData.customer_name,
       customerPhone,
       phone: customerPhone,
+      email: orderData.email || '',
       address: orderData.address,
       notes: orderData.notes || '',
       payment_method: orderData.payment_method || 'Pay on delivery',
