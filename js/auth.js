@@ -14,7 +14,7 @@ function firebaseAuthError(error) {
     'auth/app-not-authorized': 'This domain is not authorized. Add the exact domain in Firebase Console → Authentication → Settings → Authorized domains.',
     'auth/email-already-in-use': 'This email is already registered.',
     'auth/invalid-email': 'Enter a valid email address.',
-    'auth/weak-password': 'Password must be at least 6 characters.',
+    'auth/weak-password': 'Password must be at least 8 characters.',
     'auth/user-not-found': 'No account found with this email.',
     'auth/wrong-password': 'Incorrect password.',
     'auth/invalid-credential': 'Email or password is incorrect.'
@@ -26,17 +26,26 @@ function normalizeEmail(email) {
   return String(email || '').trim().toLowerCase();
 }
 
-async function signup(email, password) {
+async function signup(email, password, consent = null) {
   try {
     email = normalizeEmail(email);
     if (!email) return { success: false, error: 'Enter a valid email address.' };
     if (password.length < 8) return { success: false, error: 'Password must be at least 8 characters.' };
+    if (!consent?.privacyPolicyAccepted || !consent?.termsAccepted) {
+      return { success: false, error: 'You must accept the Privacy Policy and Terms and Conditions.' };
+    }
 
     const credential = await firebase.auth().createUserWithEmailAndPassword(email, password);
     const user = credential.user;
 
     await firebase.firestore().collection('users').doc(user.uid).set({
-      name: '', email: user.email, role: 'owner', createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      name: '',
+      email: user.email,
+      role: 'owner',
+      privacyPolicyAccepted: Boolean(consent?.privacyPolicyAccepted),
+      termsAccepted: Boolean(consent?.termsAccepted),
+      legalAcceptedAt: consent?.acceptedAt || null,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
     }, { merge: true });
 
     localStorage.removeItem(LEGACY_USER_KEY);
@@ -132,6 +141,8 @@ async function getUserStoreInfo(userId) {
         store_name: data.shopName,
         store_slug: data.slug,
         whatsapp_number: data.whatsappNumber || '',
+        order_channel: data.orderChannel || 'whatsapp',
+        telegram_chat_id: data.telegramChatId || '',
         description: data.description || '',
         logo: data.logo || '',
         created_at: data.createdAt?.toDate ? data.createdAt.toDate().toISOString() : ''
@@ -158,6 +169,8 @@ async function updateStoreInfo(userId, updates) {
       description: updates.description || shopInfo.data.description || '',
       logo: updates.logo || shopInfo.data.logo || '',
       whatsappNumber: updates.whatsapp_number || shopInfo.data.whatsapp_number || '',
+      orderChannel: updates.order_channel || shopInfo.data.order_channel || 'whatsapp',
+      telegramChatId: updates.telegram_chat_id || shopInfo.data.telegram_chat_id || '',
       updatedAt: firebase.firestore.FieldValue.serverTimestamp()
     });
     return { success: true };
