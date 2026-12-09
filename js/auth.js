@@ -17,7 +17,9 @@ function firebaseAuthError(error) {
     'auth/weak-password': 'Password must be at least 8 characters.',
     'auth/user-not-found': 'No account found with this email.',
     'auth/wrong-password': 'Incorrect password.',
-    'auth/invalid-credential': 'Email or password is incorrect.'
+    'auth/invalid-credential': 'Email or password is incorrect.',
+    'auth/network-request-failed': 'Network connection failed. Check your internet and try again.',
+    'auth/too-many-requests': 'Too many attempts. Wait a moment and try again.'
   };
   return messages[error.code] || error.message || 'Authentication failed.';
 }
@@ -35,18 +37,27 @@ async function signup(email, password, consent = null) {
       return { success: false, error: 'You must accept the Privacy Policy and Terms and Conditions.' };
     }
 
-    const credential = await firebase.auth().createUserWithEmailAndPassword(email, password);
+    const credential = await withTimeout(
+      firebase.auth().createUserWithEmailAndPassword(email, password),
+      15000,
+      'Account creation timed out. Check your connection and Firebase Authentication setup.'
+    );
     const user = credential.user;
 
-    await firebase.firestore().collection('users').doc(user.uid).set({
-      name: '',
-      email: user.email,
-      role: 'owner',
-      privacyPolicyAccepted: Boolean(consent?.privacyPolicyAccepted),
-      termsAccepted: Boolean(consent?.termsAccepted),
-      legalAcceptedAt: consent?.acceptedAt || null,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    // Prevent Firestore profile writes from blocking account creation
+    withTimeout(
+      firebase.firestore().collection('users').doc(user.uid).set({
+        name: '',
+        email: user.email,
+        role: 'owner',
+        privacyPolicyAccepted: Boolean(consent?.privacyPolicyAccepted),
+        termsAccepted: Boolean(consent?.termsAccepted),
+        legalAcceptedAt: consent?.acceptedAt || null,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }),
+      5000,
+      'Firestore profile write timed out.'
+    ).catch(() => { });
 
     localStorage.removeItem(LEGACY_USER_KEY);
     localStorage.removeItem(LEGACY_USERS_KEY);
@@ -61,7 +72,11 @@ async function login(email, password) {
     email = normalizeEmail(email);
     if (!email || !password) return { success: false, error: 'Enter your email and password.' };
 
-    const credential = await firebase.auth().signInWithEmailAndPassword(email, password);
+    const credential = await withTimeout(
+      firebase.auth().signInWithEmailAndPassword(email, password),
+      15000,
+      'Login timed out. Check your connection and Firebase Authentication setup.'
+    );
     const user = credential.user;
     localStorage.removeItem(LEGACY_USER_KEY);
     localStorage.removeItem(LEGACY_USERS_KEY);
@@ -75,7 +90,11 @@ async function sendPasswordReset(email) {
   try {
     email = normalizeEmail(email);
     if (!email) return { success: false, error: 'Enter your account email.' };
-    await firebase.auth().sendPasswordResetEmail(email);
+    await withTimeout(
+      firebase.auth().sendPasswordResetEmail(email),
+      15000,
+      'Password reset email sending timed out. Check your connection and Firebase Authentication setup.'
+    );
     return { success: true };
   } catch (error) {
     return { success: false, error: firebaseAuthError(error) };
@@ -184,4 +203,14 @@ async function logout() {
   localStorage.removeItem(LEGACY_USER_KEY);
   localStorage.removeItem(LEGACY_USERS_KEY);
   window.location.href = 'index.html';
+}
+
+function withTimeout(promise, timeoutMs, timeoutMessage) {
+  let timer;
+  return Promise.race([
+    Promise.resolve(promise),
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(timeoutMessage)), timeoutMs);
+    })
+  ]).finally(() => clearTimeout(timer));
 }
