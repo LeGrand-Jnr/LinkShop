@@ -115,31 +115,43 @@ async function saveStoreInfo(userId, storeName, storeSlug, whatsappNumber, order
     if (!storeName || !storeSlug) return { success: false, error: 'Store name and URL are required.' };
 
     const shops = firebase.firestore().collection('shops');
-    const existing = await shops.where('slug', '==', storeSlug).get();
+    const existing = await withTimeout(
+      shops.where('slug', '==', storeSlug).get(),
+      15000,
+      'Checking store availability timed out.'
+    );
     if (!existing.empty) {
       const conflict = existing.docs.find(doc => doc.id !== userId && doc.data().ownerId !== userId);
       if (conflict) return { success: false, error: 'This store URL is already taken. Please choose another.' };
     }
 
     const shopId = storeSlug;
-    await shops.doc(shopId).set({
-      ownerId: userId,
-      shopName: storeName,
-      slug: storeSlug,
-      description: '',
-      logo: '',
-      whatsappNumber: whatsappNumber || '',
-      orderChannel: orderChannel === 'telegram' ? 'telegram' : 'whatsapp',
-      telegramChatId: telegramChatId || '',
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    await withTimeout(
+      shops.doc(shopId).set({
+        ownerId: userId,
+        shopName: storeName,
+        slug: storeSlug,
+        description: '',
+        logo: '',
+        whatsappNumber: whatsappNumber || '',
+        orderChannel: orderChannel === 'telegram' ? 'telegram' : 'whatsapp',
+        telegramChatId: telegramChatId || '',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }),
+      15000,
+      'Creating the store timed out.'
+    );
 
-    await firebase.firestore().collection('users').doc(userId).set({
-      name: storeName,
-      email: firebase.auth().currentUser?.email || '',
-      role: 'owner',
-      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
-    }, { merge: true });
+    await withTimeout(
+      firebase.firestore().collection('users').doc(userId).set({
+        name: storeName,
+        email: firebase.auth().currentUser?.email || '',
+        role: 'owner',
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+      }, { merge: true }),
+      15000,
+      'Saving the store owner profile timed out.'
+    );
 
     return { success: true, shopId };
   } catch (error) {
@@ -149,7 +161,11 @@ async function saveStoreInfo(userId, storeName, storeSlug, whatsappNumber, order
 
 async function getUserStoreInfo(userId) {
   try {
-    const snap = await firebase.firestore().collection('shops').where('ownerId', '==', userId).limit(1).get();
+    const snap = await withTimeout(
+      firebase.firestore().collection('shops').where('ownerId', '==', userId).limit(1).get(),
+      15000,
+      'Loading store information timed out.'
+    );
     if (snap.empty) return { success: false, error: 'Store info not found' };
     const doc = snap.docs[0];
     const data = doc.data();

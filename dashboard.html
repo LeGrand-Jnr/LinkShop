@@ -548,11 +548,16 @@
           storeInfo = result.data;
           document.getElementById('loading-state').classList.add('hidden');
           populateStoreSettings();
-          await loadProducts();
-          await loadOrders();
-          await loadAnalytics();
-          loadInventoryAlerts();
           document.getElementById('section-store').classList.remove('hidden');
+
+          Promise.all([
+            loadProducts().catch(error => console.error('Products loading failed:', error)),
+            loadOrders().catch(error => console.error('Orders loading failed:', error)),
+            Promise.resolve(loadAnalytics()).catch(error => console.error('Analytics loading failed:', error))
+          ]).finally(() => {
+            loadInventoryAlerts();
+            if (window.lucide) lucide.createIcons();
+          });
         } else {
           document.getElementById('loading-state').classList.add('hidden');
           document.getElementById('store-setup-modal-inline').classList.remove('hidden');
@@ -1146,6 +1151,23 @@
     function hideEditProductModal() {
       document.getElementById('edit-product-modal')?.classList.add('hidden');
     }
+
+    // Always start dashboard initialization after scripts load.
+    initDashboard();
+
+    // A separate loading watchdog prevents the dashboard from remaining stuck forever.
+    setTimeout(() => {
+      const loading = document.getElementById('loading-state');
+      const storeSection = document.getElementById('section-store');
+      if (loading && !loading.classList.contains('hidden') && storeSection?.classList.contains('hidden')) {
+        loading.innerHTML = `
+          <div class="text-center">
+            <p class="text-slate-700 font-semibold mb-2">Dashboard loading is taking longer than expected</p>
+            <p class="text-sm text-slate-500 mb-4">Check your network connection, then retry.</p>
+            <button onclick="location.reload()" class="bg-brand-600 text-white px-4 py-2 rounded-xl text-sm">Reload dashboard</button>
+          </div>`;
+      }
+    }, 20000);
   </script>
 </body>
 </html>

@@ -34,7 +34,13 @@ function getCurrentUser() {
 
 // Helper: Redirect if not authenticated
 async function requireAuth() {
-  const user = await getCurrentUser();
+  let timeoutId;
+  const user = await Promise.race([
+    getCurrentUser(),
+    new Promise((resolve) => {
+      timeoutId = setTimeout(() => resolve(null), 15000);
+    })
+  ]).finally(() => clearTimeout(timeoutId));
   if (!user) {
     window.location.href = 'index.html';
     return null;
