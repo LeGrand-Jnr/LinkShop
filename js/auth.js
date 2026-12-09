@@ -155,6 +155,14 @@ async function saveStoreInfo(userId, storeName, storeSlug, whatsappNumber, order
 
     return { success: true, shopId };
   } catch (error) {
+    const code = error?.code || '';
+    const message = String(error?.message || '');
+    if (code === 'permission-denied' || message.includes('permission') || message.includes('rules')) {
+      return { success: false, error: 'Firebase rejected the store write. Deploy the updated Firestore rules and confirm the Firestore database exists.' };
+    }
+    if (code === 'unavailable' || code === 'not-found') {
+      return { success: false, error: 'Firebase database is unavailable. Confirm Firestore is created and try again.' };
+    }
     return { success: false, error: error.message };
   }
 }

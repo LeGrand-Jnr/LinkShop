@@ -417,7 +417,14 @@
       btn.disabled = true;
       btn.innerHTML = '<span class="spinner"></span><span>Creating store...</span>';
 
-      const result = await saveStoreInfo(pendingUserId, storeName, storeSlug, whatsappNumber, orderChannel, telegramChatId);
+      let timeoutId;
+      const setupPromise = saveStoreInfo(pendingUserId, storeName, storeSlug, whatsappNumber, orderChannel, telegramChatId);
+      const result = await Promise.race([
+        setupPromise,
+        new Promise((resolve) => {
+          timeoutId = setTimeout(() => resolve({ success: false, error: 'Store creation timed out. Please check your connection and Firebase setup.' }), 30000);
+        })
+      ]).finally(() => clearTimeout(timeoutId));
 
       if (result.success) {
         showToast('Store created successfully!', 'success');
